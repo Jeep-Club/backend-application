@@ -152,6 +152,17 @@ Arguments.of("/billing/admin/refunds/export","BILLING_EXPORT"));}
             assertThat(filtered).contains("Ana Selecionada","41").doesNotContain("Carla Selecionada","Bruno Ignorado");
             if(format.equals("CSV"))assertThat(filtered.lines().count()).isEqualTo(2);
 
+            String byCpf = download("/identity/admin/users/export", "IDENTITY_USER_EXPORT", format,
+                "ids", id(u1).toString(), "ids", id(u3).toString(), "cpf", "529.982.247-25");
+            assertThat(byCpf).contains("Ana Selecionada").doesNotContain("Carla Selecionada", "Bruno Ignorado");
+            String cpfOutsideSelection = download("/identity/admin/users/export", "IDENTITY_USER_EXPORT", format,
+                "ids", id(u1).toString(), "ids", id(u3).toString(), "cpf", "111.444.777-35");
+            assertThat(cpfOutsideSelection).doesNotContain("Ana Selecionada", "Carla Selecionada", "Bruno Ignorado");
+            if (format.equals("CSV")) {
+                assertThat(byCpf.lines().count()).isEqualTo(2);
+                assertThat(cpfOutsideSelection.lines().count()).isEqualTo(1);
+            }
+
             // Valid combination with 0 matches returns 200 empty export
             String empty=download("/identity/admin/users/export","IDENTITY_USER_EXPORT",format,
                 "ids",id(u3).toString(),"status","ACTIVE");
@@ -787,6 +798,18 @@ Arguments.of("/billing/admin/refunds/export","BILLING_EXPORT"));}
             String emptyOwnerExport=download("/vehicles/admin/export","VEHICLES_VEHICLE_EXPORT",format,
                 "ownerIds",id(emptyOwner).toString());
             if(format.equals("CSV"))assertThat(emptyOwnerExport.lines().count()).isEqualTo(1);
+
+            String emptyOwnerIntersection = download("/vehicles/admin/export", "VEHICLES_VEHICLE_EXPORT", format,
+                "id", id(active).toString(), "ownerIds", id(emptyOwner).toString());
+            assertThat(emptyOwnerIntersection).doesNotContain("ABC1D23");
+            if (format.equals("CSV")) assertThat(emptyOwnerIntersection.lines().count()).isEqualTo(1);
+
+            auth("VEHICLES_VEHICLE_EXPORT");
+            mvc.perform(get("/vehicles/admin/export").param("format", format)
+                    .param("id", id(active).toString()).param("ownerId", id(emptyOwner).toString())
+                    .header("Authorization", "Bearer export-test"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
         }
 
         // 404 Not Found for scalar or list nonexistent/inactive/archived/legacy-deleted/hard-deleted vehicle IDs or nonexistent owner IDs

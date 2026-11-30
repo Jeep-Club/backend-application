@@ -149,11 +149,14 @@ class VehicleExportServiceTest {
 
         service.export(ExportFormat.CSV, null, maxIds, null, null, null, null, null, null, null);
 
-        // Scalar id + different existing ownerId: both targets exist -> empty export (200), not 404
+        // The legacy scalar pair returns 404 when the vehicle belongs to another owner.
         when(users.existsById(20L)).thenReturn(true);
         when(query.countByIds(List.of(1L))).thenReturn(1L);
         when(query.read(List.of(1L), List.of(20L), null, null, null, null, null, 0)).thenReturn(List.of());
-        service.export(ExportFormat.CSV, 1L, 20L, null, null, null, null);
+        assertThatThrownBy(() -> service.export(ExportFormat.CSV, 1L, 20L, null, null, null, null))
+                .isInstanceOf(ExportException.class)
+                .extracting(ex -> ((ExportException) ex).reason())
+                .isEqualTo(ExportException.Reason.NOT_FOUND);
 
         // Scalar nonexistent/inactive id: countByIds == 0 -> NOT_FOUND (404)
         when(query.countByIds(List.of(999L))).thenReturn(0L);

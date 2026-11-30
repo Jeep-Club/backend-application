@@ -69,7 +69,7 @@ As listas explícitas de colunas pertencem aos modelos de exportação do módul
 
 Todos os 38 fluxos que geram PDF no backend — as 31 exportações cadastrais administrativas, os 6 relatórios operacionais de eventos (`manifest`, `transport`, `financial`, `access`, `health-coverage`, `post-event`) e a ficha médica emergencial individual (`/admin/events/{eventId}/health/{type}/{target}/export`) — utilizam exclusivamente `ExportRenderer` (`DefaultExportRenderer` → `PdfExportWriter`), sem geradores PDFBox duplicados nos módulos.
 
-O selo oficial do Jeep Clube (`src/main/resources/exports/jeepclube-emblema.png`, `256x246`, RGBA, sem chunks de metadados pessoais e sem I/O remoto) é carregado uma única vez por documento `PDDocument` e desenhado no cabeçalho de todas as páginas junto ao título `JEEP CLUB | <título>` e ao timestamp de geração, preservando legibilidade, margens, rodapé de paginação, CSV e headers `Cache-Control: no-store`.
+O emblema empacotado (`src/main/resources/exports/jeepclube-emblema.png`, `256x246`, RGBA, sem chunks de metadados pessoais e sem I/O remoto) é carregado uma única vez por documento `PDDocument` e desenhado no cabeçalho de todas as páginas junto ao título `JEEP CLUB | <título>` e ao timestamp de geração, preservando legibilidade, margens, rodapé de paginação, CSV e headers `Cache-Control: no-store`. A aprovação administrativa, a procedência e a autorização de uso do arquivo aguardam comprovação em BACK-618.
 
 ## Volume e operação
 

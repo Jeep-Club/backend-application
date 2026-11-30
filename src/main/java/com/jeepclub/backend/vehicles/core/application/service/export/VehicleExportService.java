@@ -70,10 +70,14 @@ public class VehicleExportService {
         validateTargetsExist(effectiveVehicleIds, effectiveOwnerIds);
         List<String> filters = buildFilterLabels(id, effectiveVehicleIds, ownerId, effectiveOwnerIds, towing, normalizedName, status, from, to);
         Long singleOwnerId = effectiveOwnerIds != null && effectiveOwnerIds.size() == 1 ? effectiveOwnerIds.get(0) : null;
+        boolean legacySingleVehicle = id != null && ownerIds == null && towing == null;
 
         return renderer.render(new ExportDocument("veiculos", "Veículos", HEADERS, filters, sink -> {
             for (int offset = 0; ; offset += ExportPages.CHUNK) {
                 var batch = query.read(effectiveVehicleIds, effectiveOwnerIds, towing, normalizedName, status, from, to, offset);
+                if (legacySingleVehicle && offset == 0 && batch.isEmpty()) {
+                    throw new ExportException(ExportException.Reason.NOT_FOUND);
+                }
                 var identities = users.findByIds(
                                 batch.stream()
                                         .map(VehicleExportQuery.Entry::ownerId)
