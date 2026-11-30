@@ -7,6 +7,39 @@ import org.springframework.test.context.DynamicPropertySource;
 
 @Testcontainers
 class StorageBlobMySqlIT extends StorageUploadFlowTest {
+    @org.junit.jupiter.api.Test void concurrentFirstStoresReserveOneDigestAcrossIndependentTransactions() throws Exception {
+        byte[] bytes=image(223);
+        String digest=com.jeepclub.backend.storage.infra.persistence.adapter.BlobCatalogAdapter.digest(bytes);
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                "select count(*) from storage_blobs where sha256=?",Long.class,digest)).isZero();
+
+        var ready=new java.util.concurrent.CountDownLatch(2);
+        var start=new java.util.concurrent.CountDownLatch(1);
+        var executor=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<com.jeepclub.backend.storage.core.repository.BlobCatalog.Blob> store=() -> {
+                ready.countDown();
+                if(!start.await(5,java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalStateException("Concurrent store start timed out");
+                return blobs.store(bytes);
+            };
+            var first=executor.submit(store);
+            var second=executor.submit(store);
+            org.assertj.core.api.Assertions.assertThat(ready.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            var firstBlob=first.get(20,java.util.concurrent.TimeUnit.SECONDS);
+            var secondBlob=second.get(20,java.util.concurrent.TimeUnit.SECONDS);
+            org.assertj.core.api.Assertions.assertThat(firstBlob).isEqualTo(secondBlob);
+            org.assertj.core.api.Assertions.assertThat(firstBlob.sha256()).isEqualTo(digest);
+            org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                    "select count(*) from storage_blobs where sha256=? and ready=true",Long.class,digest)).isEqualTo(1);
+            org.assertj.core.api.Assertions.assertThat(blobs.read(firstBlob)).containsExactly(bytes);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
+    }
+
     @org.junit.jupiter.api.Test void scopedJdbcNetworkTimeoutEndsARealBlockedReadAndPoolRemainsUsable() throws Exception {
         String lock = "back628-network-read";
         var executor = java.util.concurrent.Executors.newSingleThreadExecutor();

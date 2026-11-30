@@ -22,6 +22,14 @@ O [inventário de consumidores da BACK-628](back-628-consumers.md) registra as e
 
 Storage é o bounded context proprietário da identidade lógica de mídias, suas representações, referências e auditoria. A organização de camadas e contratos segue a [arquitetura global](../../../../../../../../docs/architecture/README.md). A capacidade física é provida por `shared.storage` e `platform.storage`; veja o [guia do provider](../../platform/storage/docs/README.md). Provider, namespace e key são localização técnica, não autorização nem identidade de negócio.
 
+## Deduplicação, custódia e privacidade — BACK-629
+
+O catálogo reserva o SHA-256 de cada representação processada antes do I/O e bloqueia a linha do digest durante a publicação. O hash do payload de entrada identifica os bytes recebidos para validação do retry. A chave de idempotência, o ator e o escopo da operação determinam o replay. A publicação por hard link protege o nome canônico contra substituição mesmo se a conexão SQL cair enquanto o escritor ainda está ativo. O inventário consegue relacionar reservas sem variante, objetos pendentes e arquivos ausentes ou inválidos. Um rollback do asset ou um resultado indeterminado preserva a custódia para inspeção.
+
+A leitura autoriza o asset e a referência no contexto proprietário antes de buscar bytes. A identidade física compartilhada não propaga autorização, classificação nem moderação. O armazenamento verifica tamanho e SHA-256 na leitura, e a falta de um blob catalogado falha sem recorrer ao legado.
+
+O tempo de conclusão do upload ainda pode depender do trabalho físico. Um objeto existente passa por verificação, enquanto uma publicação nova também grava e sincroniza o staging, cria o hard link e remove o staging após verificar o objeto canônico. A reserva SQL e a espera por locks também podem variar. Os resultados históricos locais dos diagnósticos HTTP e TCP estão em [BACK-599](../../../../../../../../docs/architecture/back-599-round1-findings.md). As amostras pequenas e o ambiente local limitam a inferência sobre redes reais, contenção e taxas de classificação incorreta. A proteção temporal permanece sem validação. Uma mudança que aproxime o custo dos caminhos precisa preservar o orçamento de upload e a recuperação da escrita, e ser avaliada antes e depois em ambiente controlado.
+
 ## Referências e estado — contexto histórico da fundação
 
 As seções históricas abaixo descrevem os SHAs e marcos originais de BACK-549/BACK-627, não o estado atual do pipeline BACK-628 descrito acima.
