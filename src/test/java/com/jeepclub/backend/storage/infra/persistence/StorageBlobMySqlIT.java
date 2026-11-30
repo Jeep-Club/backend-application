@@ -13,29 +13,51 @@ class StorageBlobMySqlIT extends StorageUploadFlowTest {
         org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
                 "select count(*) from storage_blobs where sha256=?",Long.class,digest)).isZero();
 
-        var ready=new java.util.concurrent.CountDownLatch(2);
-        var start=new java.util.concurrent.CountDownLatch(1);
-        var executor=java.util.concurrent.Executors.newFixedThreadPool(2);
-        try {
-            java.util.concurrent.Callable<com.jeepclub.backend.storage.core.repository.BlobCatalog.Blob> store=() -> {
-                ready.countDown();
-                if(!start.await(5,java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalStateException("Concurrent store start timed out");
-                return blobs.store(bytes);
-            };
-            var first=executor.submit(store);
-            var second=executor.submit(store);
-            org.assertj.core.api.Assertions.assertThat(ready.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-            start.countDown();
+        var executor=java.util.concurrent.Executors.newSingleThreadExecutor();
+        try (var reserver=java.sql.DriverManager.getConnection(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword());
+             var observer=java.sql.DriverManager.getConnection(MYSQL.getJdbcUrl(),"root",MYSQL.getPassword())) {
+            reserver.setAutoCommit(false);
+            long reserverId;
+            try(var statement=reserver.createStatement();var row=statement.executeQuery("select connection_id()")) {
+                row.next();reserverId=row.getLong(1);
+            }
+            try(var insert=reserver.prepareStatement(
+                    "insert into storage_blobs(sha256,size_bytes,created_at,ready) values(?,?,current_timestamp(6),false)")) {
+                insert.setString(1,digest);
+                insert.setLong(2,bytes.length);
+                org.assertj.core.api.Assertions.assertThat(insert.executeUpdate()).isEqualTo(1);
+            }
 
-            var firstBlob=first.get(20,java.util.concurrent.TimeUnit.SECONDS);
-            var secondBlob=second.get(20,java.util.concurrent.TimeUnit.SECONDS);
-            org.assertj.core.api.Assertions.assertThat(firstBlob).isEqualTo(secondBlob);
-            org.assertj.core.api.Assertions.assertThat(firstBlob.sha256()).isEqualTo(digest);
+            var pending=executor.submit(() -> blobs.store(bytes));
+            boolean observed=false;
+            try(var query=observer.prepareStatement("""
+                    select count(*)
+                    from performance_schema.data_lock_waits w
+                    join performance_schema.data_locks l on l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID
+                    join performance_schema.data_locks b on b.ENGINE_LOCK_ID=w.BLOCKING_ENGINE_LOCK_ID
+                    join performance_schema.threads t on t.THREAD_ID=b.THREAD_ID
+                    where l.OBJECT_SCHEMA=database() and l.OBJECT_NAME='storage_blobs'
+                      and t.PROCESSLIST_ID=?
+                    """)) {
+                query.setLong(1,reserverId);
+                long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+                while(System.nanoTime()<deadline && !observed && !pending.isDone()) {
+                    try(var rows=query.executeQuery()) {rows.next();observed=rows.getLong(1)>0;}
+                    if(!observed) Thread.sleep(25);
+                }
+                org.assertj.core.api.Assertions.assertThat(observed)
+                        .as("MySQL reports the competing first digest insert waiting on the uncommitted reservation")
+                        .isTrue();
+                org.assertj.core.api.Assertions.assertThat(pending.isDone()).isFalse();
+            }
+            reserver.commit();
+
+            var stored=pending.get(20,java.util.concurrent.TimeUnit.SECONDS);
+            org.assertj.core.api.Assertions.assertThat(stored.sha256()).isEqualTo(digest);
             org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
                     "select count(*) from storage_blobs where sha256=? and ready=true",Long.class,digest)).isEqualTo(1);
-            org.assertj.core.api.Assertions.assertThat(blobs.read(firstBlob)).containsExactly(bytes);
+            org.assertj.core.api.Assertions.assertThat(blobs.read(stored)).containsExactly(bytes);
         } finally {
-            start.countDown();
             executor.shutdownNow();
         }
     }
