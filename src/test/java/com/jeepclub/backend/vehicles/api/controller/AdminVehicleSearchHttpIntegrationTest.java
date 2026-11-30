@@ -122,6 +122,34 @@ class AdminVehicleSearchHttpIntegrationTest {
         when(authorities.findAuthorityCodesByUserId(99L)).thenReturn(List.of());
         mvc.perform(get("/vehicles/list/admin").header("Authorization","Bearer search-token")).andExpect(status().isForbidden());
     }
+    @Test
+    void exportAppliesVehicleOwnerAndTowingFilters() throws Exception {
+        long selectedOwner = owner("Selected export owner");
+        long otherOwner = owner("Other export owner");
+        var selected = vehicle(selectedOwner, "Matching vehicle", "EXP0001", "Trail");
+        selected.setTowing(true);
+        var withoutTowing = vehicle(selectedOwner, "Vehicle without towing", "EXP0002", "Trail");
+        var other = vehicle(otherOwner, "Other owner's vehicle", "EXP0003", "Trail");
+        other.setTowing(true);
+        em.flush();
+        em.clear();
+        when(authorities.findAuthorityCodesByUserId(99L)).thenReturn(List.of("VEHICLES_VEHICLE_EXPORT"));
+
+        var response = mvc.perform(get("/vehicles/admin/export")
+                    .header("Authorization", "Bearer search-token")
+                    .param("vehicleIds", selected.getId().toString(), withoutTowing.getId().toString(), other.getId().toString())
+                    .param("ownerIds", Long.toString(selectedOwner))
+                    .param("towing", "true"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse();
+        assertThat(response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .contains("EXP0001").doesNotContain("EXP0002", "EXP0003");
+
+        mvc.perform(get("/vehicles/admin/export").header("Authorization", "Bearer search-token")
+                    .param("id", selected.getId().toString()).param("ownerId", Long.toString(otherOwner)))
+                .andExpect(status().isNotFound());
+    }
+
     private long owner(String name) {
         var row=new UserEntity();row.setName(name);row.setCpf(String.format("%011d",Math.abs(UUID.randomUUID().getMostSignificantBits()%100000000000L)));
         row.setStatus(UserStatus.ACTIVE);row.setCreatedAt(Instant.now());em.persist(row);return row.getId();
