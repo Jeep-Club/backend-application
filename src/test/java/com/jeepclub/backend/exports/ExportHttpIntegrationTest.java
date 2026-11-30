@@ -740,12 +740,12 @@ Arguments.of("/billing/admin/refunds/export","BILLING_EXPORT"));}
         assertThat(csv("/vehicles/admin/export","VEHICLES_VEHICLE_EXPORT","id",id(active).toString())).contains("ABC1D23").doesNotContain("GHI7J89");
 
         for(String format:List.of("CSV","PDF")) {
-            // Scalar compatibility: existing ACTIVE id + existing different ownerId -> 200 empty export
-            String scalarOwnerMismatch=download("/vehicles/admin/export","VEHICLES_VEHICLE_EXPORT",format,
-                "id",id(active).toString(),"ownerId",id(secondOwner).toString());
-            assertThat(scalarOwnerMismatch).doesNotContain("ABC1D23","JKL0M12");
-            if(format.equals("CSV"))assertThat(scalarOwnerMismatch.lines().count()).isEqualTo(1);
-            else assertThat(scalarOwnerMismatch).contains("Nenhum registro encontrado.");
+            auth("VEHICLES_VEHICLE_EXPORT");
+            mvc.perform(get("/vehicles/admin/export").param("format", format)
+                    .param("id", id(active).toString()).param("ownerId", id(secondOwner).toString())
+                    .header("Authorization", "Bearer export-test"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
 
             // Scalar compatibility: existing ACTIVE id + opposite towing -> 200 empty export
             String scalarTowingMismatch=download("/vehicles/admin/export","VEHICLES_VEHICLE_EXPORT",format,
@@ -804,12 +804,6 @@ Arguments.of("/billing/admin/refunds/export","BILLING_EXPORT"));}
             assertThat(emptyOwnerIntersection).doesNotContain("ABC1D23");
             if (format.equals("CSV")) assertThat(emptyOwnerIntersection.lines().count()).isEqualTo(1);
 
-            auth("VEHICLES_VEHICLE_EXPORT");
-            mvc.perform(get("/vehicles/admin/export").param("format", format)
-                    .param("id", id(active).toString()).param("ownerId", id(emptyOwner).toString())
-                    .header("Authorization", "Bearer export-test"))
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
         }
 
         // 404 Not Found for scalar or list nonexistent/inactive/archived/legacy-deleted/hard-deleted vehicle IDs or nonexistent owner IDs
