@@ -7,9 +7,10 @@ import org.springframework.test.context.DynamicPropertySource;
 
 @Testcontainers
 class StorageBlobMySqlIT extends StorageUploadFlowTest {
-    @org.junit.jupiter.api.Test void concurrentFirstStoresReserveOneDigestAcrossIndependentTransactions() throws Exception {
+    @org.junit.jupiter.api.Test void competingFirstReservationsLeaveOneDigestThatStoreCanComplete() throws Exception {
         byte[] bytes=image(223);
         String digest=com.jeepclub.backend.storage.infra.persistence.adapter.BlobCatalogAdapter.digest(bytes);
+        String reserveSql="insert into storage_blobs(sha256,size_bytes,created_at,ready) values(?,?,current_timestamp(6),false)";
         org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
                 "select count(*) from storage_blobs where sha256=?",Long.class,digest)).isZero();
 
@@ -21,14 +22,20 @@ class StorageBlobMySqlIT extends StorageUploadFlowTest {
             try(var statement=reserver.createStatement();var row=statement.executeQuery("select connection_id()")) {
                 row.next();reserverId=row.getLong(1);
             }
-            try(var insert=reserver.prepareStatement(
-                    "insert into storage_blobs(sha256,size_bytes,created_at,ready) values(?,?,current_timestamp(6),false)")) {
+            try(var insert=reserver.prepareStatement(reserveSql)) {
                 insert.setString(1,digest);
                 insert.setLong(2,bytes.length);
                 org.assertj.core.api.Assertions.assertThat(insert.executeUpdate()).isEqualTo(1);
             }
 
-            var pending=executor.submit(() -> blobs.store(bytes));
+            var pending=executor.submit(() -> {
+                try (var competitor=java.sql.DriverManager.getConnection(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword());
+                     var insert=competitor.prepareStatement(reserveSql)) {
+                    insert.setString(1,digest);
+                    insert.setLong(2,bytes.length);
+                    return insert.executeUpdate();
+                }
+            });
             boolean observed=false;
             try(var query=observer.prepareStatement("""
                     select count(*)
@@ -51,8 +58,14 @@ class StorageBlobMySqlIT extends StorageUploadFlowTest {
                 org.assertj.core.api.Assertions.assertThat(pending.isDone()).isFalse();
             }
             reserver.commit();
+            var conflict=org.junit.jupiter.api.Assertions.assertThrows(
+                    java.util.concurrent.ExecutionException.class,
+                    () -> pending.get(20,java.util.concurrent.TimeUnit.SECONDS));
+            org.assertj.core.api.Assertions.assertThat(conflict.getCause())
+                    .isInstanceOfSatisfying(java.sql.SQLIntegrityConstraintViolationException.class,
+                            error -> org.assertj.core.api.Assertions.assertThat(error.getErrorCode()).isEqualTo(1062));
 
-            var stored=pending.get(20,java.util.concurrent.TimeUnit.SECONDS);
+            var stored=blobs.store(bytes);
             org.assertj.core.api.Assertions.assertThat(stored.sha256()).isEqualTo(digest);
             org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
                     "select count(*) from storage_blobs where sha256=? and ready=true",Long.class,digest)).isEqualTo(1);
