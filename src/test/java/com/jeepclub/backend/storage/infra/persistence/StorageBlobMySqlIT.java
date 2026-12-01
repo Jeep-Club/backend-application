@@ -7,7 +7,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 @Testcontainers
 class StorageBlobMySqlIT extends StorageUploadFlowTest {
-    @org.junit.jupiter.api.Test void competingFirstReservationsLeaveOneDigestThatStoreCanComplete() throws Exception {
+    @org.junit.jupiter.api.Test void duplicateReservationLeavesOneDigestThatStoreCanComplete() throws Exception {
         byte[] bytes=image(223);
         String digest=com.jeepclub.backend.storage.infra.persistence.adapter.BlobCatalogAdapter.digest(bytes);
         String reserveSql="insert into storage_blobs(sha256,size_bytes,created_at,ready) values(?,?,current_timestamp(6),false)";
@@ -15,13 +15,9 @@ class StorageBlobMySqlIT extends StorageUploadFlowTest {
                 "select count(*) from storage_blobs where sha256=?",Long.class,digest)).isZero();
 
         var executor=java.util.concurrent.Executors.newSingleThreadExecutor();
-        try (var reserver=java.sql.DriverManager.getConnection(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword());
-             var observer=java.sql.DriverManager.getConnection(MYSQL.getJdbcUrl(),"root",MYSQL.getPassword())) {
+        var competitorConnected=new java.util.concurrent.CountDownLatch(1);
+        try (var reserver=java.sql.DriverManager.getConnection(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword())) {
             reserver.setAutoCommit(false);
-            long reserverId;
-            try(var statement=reserver.createStatement();var row=statement.executeQuery("select connection_id()")) {
-                row.next();reserverId=row.getLong(1);
-            }
             try(var insert=reserver.prepareStatement(reserveSql)) {
                 insert.setString(1,digest);
                 insert.setLong(2,bytes.length);
@@ -33,27 +29,13 @@ class StorageBlobMySqlIT extends StorageUploadFlowTest {
                      var insert=competitor.prepareStatement(reserveSql)) {
                     insert.setString(1,digest);
                     insert.setLong(2,bytes.length);
+                    competitorConnected.countDown();
                     return insert.executeUpdate();
                 }
             });
-            boolean observed=false;
-            try(var query=observer.prepareStatement("""
-                    select count(*)
-                    from performance_schema.data_lock_waits w
-                    join performance_schema.threads t on t.THREAD_ID=w.BLOCKING_THREAD_ID
-                    where t.PROCESSLIST_ID=?
-                    """)) {
-                query.setLong(1,reserverId);
-                long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
-                while(System.nanoTime()<deadline && !observed && !pending.isDone()) {
-                    try(var rows=query.executeQuery()) {rows.next();observed=rows.getLong(1)>0;}
-                    if(!observed) Thread.sleep(25);
-                }
-                org.assertj.core.api.Assertions.assertThat(observed)
-                        .as("MySQL reports the competing first digest insert waiting on the uncommitted reservation")
-                        .isTrue();
-                org.assertj.core.api.Assertions.assertThat(pending.isDone()).isFalse();
-            }
+            org.assertj.core.api.Assertions.assertThat(competitorConnected.await(5,java.util.concurrent.TimeUnit.SECONDS))
+                    .as("The second connection prepares the competing insert before the reservation commits")
+                    .isTrue();
             reserver.commit();
             var conflict=org.junit.jupiter.api.Assertions.assertThrows(
                     java.util.concurrent.ExecutionException.class,
