@@ -40,11 +40,8 @@ class StorageBlobMySqlIT extends StorageUploadFlowTest {
             try(var query=observer.prepareStatement("""
                     select count(*)
                     from performance_schema.data_lock_waits w
-                    join performance_schema.data_locks l on l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID
-                    join performance_schema.data_locks b on b.ENGINE_LOCK_ID=w.BLOCKING_ENGINE_LOCK_ID
-                    join performance_schema.threads t on t.THREAD_ID=b.THREAD_ID
-                    where l.OBJECT_SCHEMA=database() and l.OBJECT_NAME='storage_blobs'
-                      and t.PROCESSLIST_ID=?
+                    join performance_schema.threads t on t.THREAD_ID=w.BLOCKING_THREAD_ID
+                    where t.PROCESSLIST_ID=?
                     """)) {
                 query.setLong(1,reserverId);
                 long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
