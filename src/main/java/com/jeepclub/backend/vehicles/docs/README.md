@@ -360,8 +360,14 @@ ainda fizerem sentido, e devem seguir os
 [critérios globais](../../../../../../../../docs/architecture/feature-development-rules.md#testes-m%C3%ADnimos).
 
 
-## Exportações CSV/PDF — BACK-410
+## Exportações CSV/PDF — BACK-410 / BACK-600
 
-VEHICLES_VEHICLE_EXPORT permite ACTIVE, id, ownerId e histórico separado. SOFT_DELETED não é operacional. EventVehicleQuery.findDetailsBatch inclui ID, ownerId, apelido, placa, marca/modelo e capacidade, sem foto/storage, até 500 IDs.
+`VEHICLES_VEHICLE_EXPORT` permite exportar veículos `ACTIVE` por `id`, `vehicleIds` (repetível, máx. 200), `ownerId`, `ownerIds` (repetível, máx. 200) e `towing` (`true`/`false`/omitido), com histórico separado em `/vehicles/admin/history/export`. Listas são deduplicadas, usam `OR` interno e `AND` entre famílias de filtros; combinações ambíguas (`id`+`vehicleIds` ou `ownerId`+`ownerIds`) retornam `400`. `SOFT_DELETED` (`legacy_deleted = true`), `INACTIVE`, `ARCHIVED` e snapshots de `vehicles_vehicle_history` não são operacionais.
+
+Cada ID de veículo deve indicar um registro operacional `ACTIVE` (`legacy_deleted = false`) e cada ID de proprietário deve existir em Identity. Referências inexistentes ou veículos fora do conjunto operacional retornam `404`. A combinação legada de `id` e `ownerId`, sem listas nem `towing`, também retorna `404` quando o veículo pertence a outro proprietário. Com referências válidas, uma interseção vazia envolvendo os novos filtros retorna `200` (apenas cabeçalho no CSV e indicação de ausência de registros no PDF). A seleção somente por um proprietário existente sem veículos também retorna `200` com exportação vazia.
+
+Limitação interna preexistente (`VehicleExportQuery` / `VehicleExportJpaQuery.read`): a assinatura interna recebe `(vehicleIds, ownerIds, towing, name, status, from, to, offset)` (com sobrecarga interna correspondente em `VehicleExportService`), porém a consulta JPQL aplica exclusivamente `legacyDeleted = false`, `status = 'ACTIVE'`, `vehicleIds`, `ownerIds` e `towing`. Os parâmetros internos `name`, `status`, `from` e `to` não são aplicados na query. `AdminVehicleExportController` é o único consumidor em produção e repassa `null` fixo para os quatro parâmetros, que não estão expostos na API HTTP nem possuem chamadas não nulas no código. O escopo operacional permanece estritamente restrito a veículos `ACTIVE`; eventual suporte futuro a filtros por nome, período ou outros status dependerá de escopo funcional próprio e evolução explícita de contrato OpenAPI.
+
+`EventVehicleQuery.findDetailsBatch` inclui ID, `ownerId`, apelido, placa, marca/modelo e capacidade, sem foto/storage, até 500 IDs.
 
 Contratos HTTP, limites, segurança e evidências estão em `docs/exports/` na raiz do repositório. As exportações são administrativas, sem paginação HTTP, com auditoria síncrona e `Cache-Control: no-store`.

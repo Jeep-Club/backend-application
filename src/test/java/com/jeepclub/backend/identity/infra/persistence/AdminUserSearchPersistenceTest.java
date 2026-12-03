@@ -139,6 +139,30 @@ class AdminUserSearchPersistenceTest {
         assertThat(byAlphaNumeric.getTotalElements()).isEqualTo(1);
     }
 
+    @Test
+    void exportSelectionIntersectsNonContiguousIdsWithCpf() {
+        var first = user("Selected CPF", null);
+        var outside = user("Unselected CPF", null);
+        var last = user("Selected other CPF", null);
+        Long firstId = first.getId();
+        String selectedCpf = first.getCpf();
+        String outsideCpf = outside.getCpf();
+        var ids = List.of(last.getId(), firstId);
+        em.flush();
+        em.clear();
+
+        var matching = new AdminUserFilter(null, null, null, null, selectedCpf, null, null,
+                null, null, null, null, null, null).withIds(ids);
+        var outsideSelection = new AdminUserFilter(null, null, null, null, outsideCpf, null, null,
+                null, null, null, null, null, null).withIds(ids);
+        var page = PageRequest.of(0, 10, Sort.by("id"));
+
+        assertThat(query.countByIds(ids)).isEqualTo(2);
+        assertThat(query.findAll(matching, SUMMARY, page).getContent())
+                .extracting(AdminUserResult::id).containsExactly(firstId);
+        assertThat(query.findAll(outsideSelection, SUMMARY, page).getContent()).isEmpty();
+    }
+
     private AdminUserFilter filter(String name, String email, String q, UserStatus status) {
         return new AdminUserFilter(null,name,null,email,null,null,null,status,null,null,null,null,q);
     }
