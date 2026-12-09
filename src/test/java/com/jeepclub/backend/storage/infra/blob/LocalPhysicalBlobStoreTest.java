@@ -8,6 +8,36 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.*;
 
 class LocalPhysicalBlobStoreTest {
+    @Test void newAndReusedBlobsBothStageBytesAndKeepOneCanonicalObject(
+            @org.junit.jupiter.api.io.TempDir Path providerRoot) throws Exception {
+        var physical = new LocalPhysicalBlobStore(providerRoot);
+        byte[] bytes = {7, 11, 13};
+        String digest = BlobCatalogAdapter.digest(bytes);
+        Path directory = providerRoot.resolve("storage-blobs");
+        Path canonical = directory.resolve(digest + ".bin");
+        var stagedWrites = new java.util.concurrent.atomic.AtomicInteger();
+        Runnable verifyStage = () -> {
+            try (var pending = Files.newDirectoryStream(directory, digest + ".*.pending")) {
+                var files = pending.iterator();
+                assertThat(files.hasNext()).isTrue();
+                assertThat(Files.readAllBytes(files.next())).containsExactly(bytes);
+                assertThat(files.hasNext()).isFalse();
+                stagedWrites.incrementAndGet();
+            } catch (java.io.IOException failure) {
+                throw new java.io.UncheckedIOException(failure);
+            }
+        };
+
+        physical.putVerifiedDirect(digest, bytes, verifyStage);
+        physical.putVerifiedDirect(digest, bytes, verifyStage);
+
+        assertThat(stagedWrites.get()).isEqualTo(2);
+        assertThat(physical.readVerified(digest, bytes.length)).containsExactly(bytes);
+        try (var files = Files.list(directory)) {
+            assertThat(files.toList()).containsExactly(canonical);
+        }
+    }
+
     public static final class CompetingPublisher {
         public static void main(String[] args) throws Exception {
             Path root = Path.of(args[0]);

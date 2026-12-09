@@ -68,7 +68,7 @@ public class LocalPhysicalBlobStore implements PhysicalBlobStore {
         if (!BlobCatalogAdapter.digest(bytes).equals(digest)) throw new IllegalArgumentException("Digest mismatch");
         try {
             safe(); Path target=path(digest);
-            if (Files.exists(target,LinkOption.NOFOLLOW_LINKS)) { readVerified(digest,bytes.length); return; }
+            // Stage and verify every write without skipping the IO for an existing canonical object.
             Path stage=root.resolve(digest+"."+UUID.randomUUID()+".pending");
             try (var channel=FileChannel.open(stage,Set.of(StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE,LinkOption.NOFOLLOW_LINKS),fileAttributes())) {
                 ByteBuffer buffer=ByteBuffer.wrap(bytes); while(buffer.hasRemaining()) channel.write(buffer); channel.force(true);
@@ -78,8 +78,8 @@ public class LocalPhysicalBlobStore implements PhysicalBlobStore {
             // Publishing with a hard link creates the canonical name atomically without replacing it.
             try {
                 Files.createLink(target, stage);
-            } catch (FileAlreadyExistsException concurrentPublisher) {
-                // Verify the winning object before removing this private staging link.
+            } catch (FileAlreadyExistsException existingObject) {
+                // Reuse the canonical object only after verification below.
             }
             readVerified(digest,bytes.length);
             Files.delete(stage);
