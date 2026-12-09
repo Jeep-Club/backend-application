@@ -75,6 +75,7 @@ class StorageUploadFlowTest {
     @Autowired LegacyFixture legacySource;
     @Autowired MediaUploadService upload; @Autowired MediaResolutionService resolution;
     @Autowired BlobCatalog blobs; @Autowired PhysicalBlobStore physical; @Autowired MediaCatalogRepository catalog;
+    @Autowired StorageProperties storageProperties;
     @Autowired MediaGovernance governance; @Autowired JdbcTemplate jdbc; @Autowired PlatformTransactionManager manager;
     @Autowired MediaAdministration admin; @Autowired MediaReferenceService references; @Autowired LegacyBackfill legacy; @Autowired BlobInspection inspection;
     @Test void readFailureBeforeChargeAndStoreReleasesReservation() {
@@ -526,14 +527,29 @@ class StorageUploadFlowTest {
             assertThat(jdbc.queryForObject("select count(*) from storage_upload_permits where actor_user_id=? and charged=false and completed=false",Long.class,actor)).isEqualTo(1);
         } finally { if(permitRef.get()!=null) admission.finish(permitRef.get()); }
     }
-    @Test void reconciliationReportsMissingPhysicalBlob() {
-        var blob=blobs.store("missing-fixture-reconciliation".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        var missing=org.mockito.Mockito.mock(PhysicalBlobStore.class);
-        org.mockito.Mockito.doThrow(new com.jeepclub.backend.shared.storage.exception.StorageObjectNotFoundException())
-            .when(missing).readVerified(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyLong());
-        var report=new BlobInspectionAdapter(quotaEntityManager,missing).inspect("",100);
-        assertThat(report.items()).filteredOn(item -> item.digest().equals(blob.sha256()))
-            .singleElement().satisfies(item -> assertThat(item.state()).isEqualTo("MISSING_OR_CORRUPT"));
+    @Test void reconciliationReportsMissingPhysicalBlob(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path quarantine) throws Exception {
+        byte[] bytes = "missing-fixture-reconciliation".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var blob = blobs.store(bytes);
+        var canonical = storageProperties.local().rootDirectory().resolve(blob.storageKey());
+        Files.move(canonical, quarantine.resolve(canonical.getFileName()));
+
+        String previous = jdbc.queryForObject(
+                "select max(sha256) from storage_blobs where sha256 < ?", String.class, blob.sha256());
+        String cursor = previous == null ? "" : previous;
+        assertThatThrownBy(() -> blobs.read(blob))
+                .isInstanceOf(com.jeepclub.backend.shared.storage.exception.StorageObjectNotFoundException.class);
+        assertThat(inspection.inspect(cursor, 1).items()).singleElement().satisfies(item -> {
+            assertThat(item.digest()).isEqualTo(blob.sha256());
+            assertThat(item.state()).isEqualTo("MISSING_OR_CORRUPT");
+        });
+
+        assertThat(blobs.store(bytes)).isEqualTo(blob);
+        assertThat(blobs.read(blob)).containsExactly(bytes);
+        assertThat(inspection.inspect(cursor, 1).items()).singleElement().satisfies(item -> {
+            assertThat(item.digest()).isEqualTo(blob.sha256());
+            assertThat(item.state()).isEqualTo("UNREFERENCED_RETAINED");
+        });
     }
     @Test void administrativeSearchCombinesFiltersAndDetailPagesWithoutExposingLocation() throws Exception {
         var first=upload.upload(888,MediaContext.IDENTITY_PROFILE,"888",image(888));
@@ -764,7 +780,12 @@ class StorageUploadFlowTest {
             start.countDown();var first=tasks.get(0).get(20,TimeUnit.SECONDS);
             for(var task:tasks) assertThat(task.get(20,TimeUnit.SECONDS)).isEqualTo(first);
             assertThat(jdbc.queryForObject("select count(*) from storage_blobs where sha256=?",Long.class,first.sha256())).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select ready from storage_blobs where sha256=?", Boolean.class, first.sha256())).isTrue();
             assertThat(blobs.read(first)).containsExactly(bytes);
+            var canonical = storageProperties.local().rootDirectory().resolve(first.storageKey());
+            try (var entries = Files.newDirectoryStream(canonical.getParent(), first.sha256() + ".*")) {
+                assertThat(entries).containsExactly(canonical);
+            }
         } finally { pool.shutdownNow(); }
     }
     @Test void logicalRollbackPreservesKnownBlobCustody() throws Exception {

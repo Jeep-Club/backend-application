@@ -1,12 +1,76 @@
 package com.jeepclub.backend.storage.infra.persistence;
 
+import com.jeepclub.backend.storage.core.repository.BlobCatalog;
+import com.jeepclub.backend.storage.infra.persistence.adapter.BlobCatalogAdapter;
+import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.testcontainers.junit.jupiter.*;
 import org.testcontainers.mysql.MySQLContainer;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
+
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 @Testcontainers
+@TestPropertySource(properties = "spring.jpa.properties.hibernate.session_factory.statement_inspector="
+        + "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT$FirstInsertBarrier")
 class StorageBlobMySqlIT extends StorageUploadFlowTest {
+    public static class FirstInsertBarrier implements StatementInspector {
+        private static final ThreadLocal<CyclicBarrier> ACTIVE = new ThreadLocal<>();
+
+        @Override
+        public String inspect(String sql) {
+            var barrier = ACTIVE.get();
+            if (barrier != null && sql.startsWith("insert into storage_blobs ")) {
+                try {
+                    barrier.await(4, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted before competing blob insert", interrupted);
+                } catch (java.util.concurrent.BrokenBarrierException | java.util.concurrent.TimeoutException failure) {
+                    throw new IllegalStateException("Both catalog transactions must reach their first insert", failure);
+                }
+            }
+            return sql;
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    void firstReservationRaceRecoversTheWinningBlobThroughTheCatalog() throws Exception {
+        byte[] bytes = image(224);
+        String digest = BlobCatalogAdapter.digest(bytes);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from storage_blobs where sha256=?", Long.class, digest)).isZero();
+        var bothReachedInsert = new java.util.concurrent.atomic.AtomicBoolean();
+        var barrier = new CyclicBarrier(2, () -> bothReachedInsert.set(true));
+        var executor = Executors.newFixedThreadPool(2);
+        java.util.concurrent.Callable<BlobCatalog.Blob> store = () -> {
+            FirstInsertBarrier.ACTIVE.set(barrier);
+            try {
+                return blobs.store(bytes);
+            } finally {
+                FirstInsertBarrier.ACTIVE.remove();
+            }
+        };
+        try {
+            var first = executor.submit(store);
+            var second = executor.submit(store);
+            var winner = first.get(20, TimeUnit.SECONDS);
+            assertThat(second.get(20, TimeUnit.SECONDS)).isEqualTo(winner);
+            assertThat(bothReachedInsert).as("Both transactions attempted the first insert").isTrue();
+            assertThat(winner.sha256()).isEqualTo(digest);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from storage_blobs where sha256=? and ready=true", Long.class, digest)).isEqualTo(1);
+            assertThat(blobs.read(winner)).containsExactly(bytes);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
     @org.junit.jupiter.api.Test void duplicateReservationLeavesOneDigestThatStoreCanComplete() throws Exception {
         byte[] bytes=image(223);
         String digest=com.jeepclub.backend.storage.infra.persistence.adapter.BlobCatalogAdapter.digest(bytes);
