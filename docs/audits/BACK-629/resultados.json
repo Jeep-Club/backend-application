@@ -1,0 +1,555 @@
+{
+  "sha_testado": "2a36266eab43ff1ebf60516dd778e95dee7ad461",
+  "base_epic": "829c2b89e91554c0929637c146427c630533c996",
+  "ambiente": {
+    "os": "Windows 11",
+    "java": "17.0.20",
+    "mysql": "8.0.46"
+  },
+  "gates": {
+    "desempenho-local": {
+      "gate": "desempenho-local",
+      "sha": "2a36266eab43ff1ebf60516dd778e95dee7ad461",
+      "status": 0,
+      "audit": null,
+      "seconds": 340.74,
+      "casos": {
+        "passed": 2
+      }
+    },
+    "maven-verify": {
+      "gate": "maven-verify",
+      "sha": "2a36266eab43ff1ebf60516dd778e95dee7ad461",
+      "status": 0,
+      "audit": 1,
+      "seconds": 523.24,
+      "casos": {
+        "passed": 2758,
+        "skipped": 2
+      }
+    },
+    "mysql-migrations": {
+      "gate": "mysql-migrations",
+      "sha": "2a36266eab43ff1ebf60516dd778e95dee7ad461",
+      "status": 0,
+      "audit": 0,
+      "seconds": 3679.45,
+      "casos": {
+        "passed": 639
+      },
+      "xml_sha256": "34666d3104574f047ef5a8e43beb82b82e84c27774b07e65010e7270181b623f"
+    },
+    "publications-postgresql": {
+      "gate": "publications-postgresql",
+      "status": "dispensado pelo usuário",
+      "executed": false,
+      "sha": "2a36266eab43ff1ebf60516dd778e95dee7ad461"
+    },
+    "upgrade-v13-v24": {
+      "gate": "upgrade-v13-v24",
+      "sha": "2a36266eab43ff1ebf60516dd778e95dee7ad461",
+      "status": 0,
+      "seconds": 64.6
+    },
+    "flyway-v-mais-1": {
+      "gate": "flyway-v-mais-1",
+      "sha": "2a36266eab43ff1ebf60516dd778e95dee7ad461",
+      "status": 0,
+      "coverage": "focal",
+      "seconds": 334.73,
+      "casos": {
+        "passed": 2
+      },
+      "xml_sha256": "9c34be7af0e6da761780b69535029553cfc4b4f487b4e1f85f083b15aa8405bb"
+    }
+  },
+  "reconciliacao_de_metodos": {
+    "maven-verify": {
+      "command_exit": 0,
+      "case_counts": {
+        "passed": 2758,
+        "skipped": 2
+      },
+      "not_executed": [],
+      "unexpected_cases": [],
+      "skipped": [
+        {
+          "class": "com.jeepclub.backend.platform.storage.local.LocalFileStorageTest",
+          "method": "shouldRejectSymbolicLinkInsteadOfFollowingItOutsideRoot",
+          "message": null
+        },
+        {
+          "class": "com.jeepclub.backend.storage.infra.blob.LocalPhysicalBlobStoreTest",
+          "method": "privateObjectsUseRestrictivePosixModesWhenSupported",
+          "message": null
+        }
+      ],
+      "new_methods_vs_epic": [
+        {
+          "classname": "com.jeepclub.backend.storage.infra.blob.LocalPhysicalBlobStoreTest",
+          "method": "newAndReusedBlobsBothStageBytesAndKeepOneCanonicalObject",
+          "annotation": "Test",
+          "source": "src/test/java/com/jeepclub/backend/storage/infra/blob/LocalPhysicalBlobStoreTest.java",
+          "owner": "LocalPhysicalBlobStoreTest",
+          "dynamic_ambiguity": false,
+          "status": "executed"
+        }
+      ]
+    },
+    "mysql-migrations": {
+      "command_exit": 0,
+      "case_counts": {
+        "passed": 639
+      },
+      "not_executed": [],
+      "unexpected_cases": [],
+      "skipped": [],
+      "new_methods_vs_epic": [
+        {
+          "classname": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+          "method": "firstReservationRaceRecoversTheWinningBlobThroughTheCatalog",
+          "annotation": "Test",
+          "source": "src/test/java/com/jeepclub/backend/storage/infra/persistence/StorageBlobMySqlIT.java",
+          "owner": "StorageBlobMySqlIT",
+          "dynamic_ambiguity": false,
+          "status": "executed"
+        },
+        {
+          "classname": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+          "method": "duplicateReservationLeavesOneDigestThatStoreCanComplete",
+          "annotation": "Test",
+          "source": "src/test/java/com/jeepclub/backend/storage/infra/persistence/StorageBlobMySqlIT.java",
+          "owner": "StorageBlobMySqlIT",
+          "dynamic_ambiguity": false,
+          "status": "executed"
+        }
+      ]
+    }
+  },
+  "casos_selecionados": {
+    "storage-mysql": [
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "administrativeSearchCombinesFiltersAndDetailPagesWithoutExposingLocation",
+        "segundos": 3.227,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "concurrentUploadAdmissionNeverExceedsTheSharedUserLimit",
+        "segundos": 0.191,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "successCommitsPermitWithCatalogWithoutPostCommitFinish",
+        "segundos": 1.577,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "missingCommitAcknowledgementKeepsCustodyWithEitherDatabaseOutcome(boolean)[1]",
+        "segundos": 1.638,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "missingCommitAcknowledgementKeepsCustodyWithEitherDatabaseOutcome(boolean)[2]",
+        "segundos": 1.49,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "missingUserBudgetWithHistoricalPermitsFailsClosed",
+        "segundos": 0.138,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "referenceModerationDoesNotHideAnotherReferenceAndCanBeRestored",
+        "segundos": 1.557,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "storePortFailureWithNonWritingMockRetainsChargedQuota",
+        "segundos": 0.616,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "physicalConfirmationChecksDigestVersionAndAuditAtomicity",
+        "segundos": 0.422,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "failureAfterCommittedPlanPreservesIntentButReleasesQuota",
+        "segundos": 0.621,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "failureAfterVerifiedBlobStoreRetainsCustodyAndChargedQuota",
+        "segundos": 0.93,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "realBackfillFilesystemAndAuthorizedHttpGetPreserveLegacyFile(Path)",
+        "segundos": 0.13,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "publishedWave3CopiedCheckpointIsReappliedWithoutCreatingAnotherAssetOrCopy",
+        "segundos": 0.411,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "reconciliationReportsMissingPhysicalBlob(Path)",
+        "segundos": 0.598,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "rolledBackReadmissionCompensationCannotAbortNewExecution",
+        "segundos": 0.207,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "concurrentUploadsCompleteTheirOwnPermitsWhileSharingBytes",
+        "segundos": 2.368,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "concurrentIdenticalPositionAssociationReturnsOneReferenceAndAudit",
+        "segundos": 1.503,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "admissionRejectsBeforeReadingTheUploadPayload",
+        "segundos": 0.145,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "missingReservationAcknowledgementRecoversOnlyTheConfirmedReservation(boolean)[1]",
+        "segundos": 0.196,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "missingReservationAcknowledgementRecoversOnlyTheConfirmedReservation(boolean)[2]",
+        "segundos": 0.18,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "concurrentIdenticalKeyStartsOnlyOneCodecAndReturnsTheConfirmedAsset",
+        "segundos": 1.537,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "retainedLimitIsRecheckedAfterMultipleReservations",
+        "segundos": 0.2,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "backfillIsIdempotentUnknownHeldAndRollbackPreservesBytes",
+        "segundos": 0.199,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "orderedReferencesDoNotShareAuthorizationThroughPhysicalDeduplication",
+        "segundos": 2.991,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "unattachedUploadHasNoActiveReferenceAndRetentionStartsAtUpload",
+        "segundos": 1.522,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "positionedReplacementAndAssociationRollBackTogether",
+        "segundos": 3.068,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "logicalReorderingKeepsOldPositionAndCreatesNewInterval",
+        "segundos": 1.65,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "uploadAdmissionSerializesPerUserConcurrencyAndRetainsCustodyCharges",
+        "segundos": 0.249,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "associationIsIdempotentAndRollsBackWithConsumerTransaction",
+        "segundos": 1.644,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "backfillConfirmsPresenceAndResolvesOnlyAuthorizedReference",
+        "segundos": 0.107,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "failedCleanupPreservesOriginalErrorAndOpenPermitForRecovery",
+        "segundos": 0.089,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "verifiedBackfillReapplicationPreservesModerationHoldAndIdentity",
+        "segundos": 0.149,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "backfillReappliesSameAssetAfterRollbackAndRejectsChangedSource",
+        "segundos": 0.15,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "identicalUploadsHaveIndependentIdentityAndSharePhysicalRepresentations",
+        "segundos": 3.056,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "unknownOrCorruptLegacyContentCannotBecomePresent",
+        "segundos": 0.055,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "retentionHoldDiscardAndSensitiveHistoryArePersisted",
+        "segundos": 1.637,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "legacyBackfillDetectsChangedSourceWithoutRewritingTheCheckpoint",
+        "segundos": 0.064,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "replacementPreservesHistoryAndRollsBackAtomically",
+        "segundos": 2.99,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "concurrentStoresCommitOneBlobAndNoPartialObject",
+        "segundos": 1.12,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "orderedGallerySupportsReplacementAndIndependentPositions",
+        "segundos": 6.006,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "logicalDiscardOfOneAssetDoesNotRemoveSharedBlobOrAffectOtherAsset",
+        "segundos": 2.973,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "byteAndRetainedUploadBudgetsRemainIndependentOfHourlyAllowance",
+        "segundos": 0.198,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "finishFailureRollsBackCatalogAndRetryKeepsBlobCustody",
+        "segundos": 3.366,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "failedPhysicalStoreLeavesUnreadyCustodyRecordAndChargedQuota",
+        "segundos": 0.614,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "logicalRollbackPreservesKnownBlobCustody",
+        "segundos": 0.309,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "administrativeSearchKeepsQueryCountBoundedAcrossMultiplePages",
+        "segundos": 3.196,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "staleExecutionCannotMutateReadmittedPermit",
+        "segundos": 0.22,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "readFailureBeforeChargeAndStoreReleasesReservation",
+        "segundos": 0.221,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "hourlyAndLifetimeLimitsRejectBeforeProcessingOrStorage",
+        "segundos": 0.096,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "historicalReferenceIsDeniedEvenWhenConsumerAuthorizesIt",
+        "segundos": 1.554,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "failureAfterCommittedChargeBeforeStoreReleasesQuotaExactlyOnce",
+        "segundos": 0.684,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "moderationCannotResurrectDiscardedMedia",
+        "segundos": 1.589,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "compensatedPreWriteRetryReusesOnlyTheSameImmutableIntents",
+        "segundos": 0.238,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "realLegacySourcePersistsVerifiedMimeAndDimensionsWithoutCopy",
+        "segundos": 0.07,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "reconciliationBatchesSqlRegardlessOfPageSize",
+        "segundos": 4.724,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "holdRequiresPrivateJustificationForBothTransitions",
+        "segundos": 2.044,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "failedUploadRollsBackAssetVariantsReferencesAndAuditButRetainsBlob",
+        "segundos": 1.697,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "contextualBlockSurvivesReassociationUntilAuthorizedRestoration",
+        "segundos": 3.284,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "concurrentPhysicalConfirmationsHaveOneVersionedWinner",
+        "segundos": 0.084,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "negativePositionAndMissingConsumerTransactionAreRejected",
+        "segundos": 1.926,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "reapplyingCheckpointDoesNotUndoIndependentLogicalDiscard",
+        "segundos": 0.096,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "identicalStoreWaitsForExistingBlobLockAndReusesTheSameBytes",
+        "segundos": 0.569,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "blobLockTimeoutRetainsExistingCustody",
+        "segundos": 5.327,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "scopedJdbcNetworkTimeoutEndsARealBlockedReadAndPoolRemainsUsable",
+        "segundos": 14.038,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "admissionLockTimeoutRollsBackReservation",
+        "segundos": 5.143,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "uppercaseConstraintIsEnforcedAfterFlywayEvolution",
+        "segundos": 1.3,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "firstReservationRaceRecoversTheWinningBlobThroughTheCatalog",
+        "segundos": 0.528,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.storage.infra.persistence.StorageBlobMySqlIT",
+        "metodo": "duplicateReservationLeavesOneDigestThatStoreCanComplete",
+        "segundos": 0.307,
+        "resultado": "passed"
+      }
+    ],
+    "flyway-v-mais-1": [
+      {
+        "classe": "com.jeepclub.backend.platform.database.MySqlMigrationIT",
+        "metodo": "springBootMigratesBeforeHibernateValidateUsingApplicationConfiguration",
+        "segundos": 84.621,
+        "resultado": "passed"
+      },
+      {
+        "classe": "com.jeepclub.backend.platform.database.MySqlMigrationIT",
+        "metodo": "emptyDatabaseMatchesEveryJpaMappingAndIsIdempotent",
+        "segundos": 141.63,
+        "resultado": "passed"
+      }
+    ]
+  }
+}
