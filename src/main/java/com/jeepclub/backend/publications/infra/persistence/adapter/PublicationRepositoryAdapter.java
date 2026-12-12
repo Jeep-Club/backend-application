@@ -15,6 +15,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import com.jeepclub.backend.publications.core.domain.enums.NoticePriority;
+import com.jeepclub.backend.publications.core.domain.enums.EventStatus;
 import com.jeepclub.backend.publications.core.domain.enums.PublicationStatus;
 import com.jeepclub.backend.publications.infra.persistence.entity.NoticeEntity;
 import com.jeepclub.backend.publications.infra.persistence.entity.EventEntity;
@@ -87,8 +88,11 @@ public class PublicationRepositoryAdapter implements PublicationRepository {
     private final jakarta.persistence.EntityManager entityManager;
     private final java.time.Clock clock;
     @Override
-    public org.springframework.data.domain.Page<com.jeepclub.backend.publications.core.domain.model.Event> findEvents(org.springframework.data.domain.Pageable pageable) {
-        return publications.findEvents(pageable).map(e -> (com.jeepclub.backend.publications.core.domain.model.Event) mapper.toDomain(e));
+    public Page<com.jeepclub.backend.publications.core.domain.model.Event> findEvents(
+            PublicationStatus status, EventStatus eventStatus, String query,
+            Instant startsFrom, Instant startsTo, Instant referenceNow, Pageable pageable) {
+        return publications.findEvents(status, eventStatus, likePattern(query), startsFrom, startsTo, referenceNow, pageable)
+                .map(e -> (com.jeepclub.backend.publications.core.domain.model.Event) mapper.toDomain(e));
     }
 
     @Override

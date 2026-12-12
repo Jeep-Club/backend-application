@@ -21,6 +21,9 @@ import static com.jeepclub.backend.publications.core.application.service.interna
 
 @Service @RequiredArgsConstructor @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 public class AdminEventService {
+    private static final int MAX_QUERY_LENGTH = 200;
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("id", "createdAt", "title", "startsAt");
     private final EventOperations events;
     private final PublicationRepository publications;
     private final EventOperationsRepository operations;
@@ -54,7 +57,43 @@ public class AdminEventService {
     }
     public Event findById(Long id) { return events.locked(id); }
     @Transactional(readOnly=true)
-    public Page<Event> findAll(Pageable pageable) { return publications.findEvents(pageable); }
+    public Page<Event> findAll(Pageable pageable) {
+        return findAll(null, null, null, null, null, pageable);
+    }
+    @Transactional(readOnly=true)
+    public Page<Event> findAll(PublicationStatus status, EventStatus eventStatus, String query,
+            Instant startsFrom, Instant startsTo, Pageable pageable) {
+        if (startsFrom != null && startsTo != null && startsFrom.isAfter(startsTo)) {
+            throw new IllegalArgumentException("Event start period range is invalid.");
+        }
+        String normalizedQuery = query == null || query.isBlank() ? null : query.trim();
+        if (normalizedQuery != null && normalizedQuery.length() > MAX_QUERY_LENGTH) {
+            throw new IllegalArgumentException("Event search query exceeds maximum length.");
+        }
+        return publications.findEvents(status, eventStatus, normalizedQuery, startsFrom, startsTo,
+                events.now(), validateAndStabilize(pageable));
+    }
+    private static Pageable validateAndStabilize(Pageable pageable) {
+        if (pageable == null || pageable.isUnpaged() || pageable.getPageNumber() < 0
+                || pageable.getPageSize() < 1 || pageable.getPageSize() > MAX_PAGE_SIZE
+                || pageable.getOffset() > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Invalid event pagination parameters.");
+        }
+        Sort sort = pageable.getSort();
+        if (sort.isUnsorted()) {
+            sort = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+        } else {
+            for (Sort.Order order : sort) {
+                if (!ALLOWED_SORT_FIELDS.contains(order.getProperty())) {
+                    throw new IllegalArgumentException("Invalid event sort field: " + order.getProperty());
+                }
+            }
+            if (sort.getOrderFor("id") == null) {
+                sort = sort.and(Sort.by(sort.iterator().next().getDirection(), "id"));
+            }
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+    }
     public List<EventChargeRule> rules(Long id) { events.locked(id); return operations.rules(id); }
     public Page<EventChargeCatalogQuery.Entry> catalog(Pageable pageable) { return catalog.findEligible(pageable); }
     public Event update(Long id, String title, String content, List<PublicationImage> images, Instant startsAt,

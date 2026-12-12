@@ -1,8 +1,10 @@
 package com.jeepclub.backend.publications.infra.persistence.jpa;
 
 import com.jeepclub.backend.publications.core.domain.enums.NoticePriority;
+import com.jeepclub.backend.publications.core.domain.enums.EventStatus;
 import com.jeepclub.backend.publications.core.domain.enums.PublicationStatus;
 import com.jeepclub.backend.publications.infra.persistence.entity.NoticeEntity;
+import com.jeepclub.backend.publications.infra.persistence.entity.EventEntity;
 import com.jeepclub.backend.publications.infra.persistence.entity.PublicationEntity;
 import com.jeepclub.backend.publications.infra.persistence.entity.ServicePublicationEntity;
 import org.springframework.data.domain.Page;
@@ -16,8 +18,35 @@ import java.util.List;
 import java.util.Optional;
 
 public interface PublicationJpaRepository extends JpaRepository<PublicationEntity, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<PublicationEntity> {
-    @Query("select e from EventEntity e")
-    org.springframework.data.domain.Page<PublicationEntity> findEvents(org.springframework.data.domain.Pageable pageable);
+    @Query("""
+        select e from EventEntity e
+        where (:status is null or e.status = :status)
+          and (:pattern is null or lower(e.title) like :pattern escape '!')
+          and (:startsFrom is null or e.startsAt >= :startsFrom)
+          and (:startsTo is null or e.startsAt <= :startsTo)
+          and (:eventStatus is null or
+              (e.eventStatus = :eventStatus and e.eventStatus in (
+                  com.jeepclub.backend.publications.core.domain.enums.EventStatus.CANCELLED,
+                  com.jeepclub.backend.publications.core.domain.enums.EventStatus.FINISHED))
+              or (e.eventStatus not in (
+                  com.jeepclub.backend.publications.core.domain.enums.EventStatus.CANCELLED,
+                  com.jeepclub.backend.publications.core.domain.enums.EventStatus.FINISHED)
+                  and ((:eventStatus = com.jeepclub.backend.publications.core.domain.enums.EventStatus.FINISHED
+                          and e.endsAt <= :referenceNow)
+                      or ((e.endsAt is null or e.endsAt > :referenceNow)
+                          and ((:eventStatus = com.jeepclub.backend.publications.core.domain.enums.EventStatus.OPEN
+                                  and e.startsAt > :referenceNow)
+                              or (:eventStatus = com.jeepclub.backend.publications.core.domain.enums.EventStatus.IN_PROGRESS
+                                  and e.startsAt <= :referenceNow))))))
+        """)
+    Page<EventEntity> findEvents(
+            @Param("status") PublicationStatus status,
+            @Param("eventStatus") EventStatus eventStatus,
+            @Param("pattern") String pattern,
+            @Param("startsFrom") Instant startsFrom,
+            @Param("startsTo") Instant startsTo,
+            @Param("referenceNow") Instant referenceNow,
+            Pageable pageable);
 
     @Query("""
         select n from NoticeEntity n

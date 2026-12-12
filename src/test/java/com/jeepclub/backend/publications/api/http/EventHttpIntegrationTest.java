@@ -28,6 +28,7 @@ class EventHttpIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired Clock clock;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired com.jeepclub.backend.publications.core.repository.PublicationRepository publications;
     @MockitoBean JwtTokenParser jwtTokenParser;
     @MockitoBean UserAuthoritiesProvider authoritiesProvider;
     @MockitoBean AccessTokenAuthenticationService authenticationService;
@@ -43,6 +44,75 @@ class EventHttpIntegrationTest {
     static final String CREATE = """
         {"title":"Trail","content":"Route","location":"Meeting point","startsAt":"%s","images":[{"storageKey":"images/2026/09/27/550e8400-e29b-41d4-a716-446655440000.jpg","position":0,"primary":true}]}
         """;
+
+    @Test @Transactional void administrativeListCombinesFiltersAndPagesAllEditorialStates() throws Exception {
+        var now = Instant.now(clock);
+        var draft = listEvent("Admin %_! Alpha", now.plusSeconds(86400), now.minusSeconds(300));
+        var published = listEvent("Admin Beta", now.minusSeconds(86400), now.minusSeconds(200));
+        published.publish(now.minusSeconds(100));
+        published = (com.jeepclub.backend.publications.core.domain.model.Event) publications.save(published);
+        var archived = listEvent("Admin Gamma", now.plusSeconds(172800), now.minusSeconds(100));
+        archived.publish(now.minusSeconds(90));
+        archived.archive(now.minusSeconds(80));
+        archived = (com.jeepclub.backend.publications.core.domain.model.Event) publications.save(archived);
+        auth(99L, "PUBLICATIONS_EVENT_READ_ADMIN");
+
+        mvc.perform(token(get("/admin/events").param("q", "ADMIN").param("size", "1")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(3))
+            .andExpect(jsonPath("$.content[0].id").value(archived.getId()))
+            .andExpect(jsonPath("$.content[0].publicationStatus").value("ARCHIVED"))
+            .andExpect(jsonPath("$.number").value(0)).andExpect(jsonPath("$.size").value(1))
+            .andExpect(jsonPath("$.pageable").doesNotExist());
+        mvc.perform(token(get("/admin/events").param("q", "admin").param("size", "1").param("page", "1")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(published.getId()));
+        mvc.perform(token(get("/admin/events").param("status", "DRAFT").param("eventStatus", "OPEN")
+            .param("q", "%_!").param("startsFrom", draft.getStartsAt().toString()).param("startsTo", draft.getStartsAt().toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].id").value(draft.getId()));
+        mvc.perform(token(get("/admin/events").param("status", "PUBLISHED").param("eventStatus", "IN_PROGRESS")
+            .param("search", " beta ")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].eventStatus").value("IN_PROGRESS"));
+        for (String sort : List.of("createdAt,asc", "title,asc", "startsAt,desc")) {
+            long firstId = sort.startsWith("startsAt") ? archived.getId() : draft.getId();
+            mvc.perform(token(get("/admin/events").param("q", "Admin").param("sort", sort)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(firstId));
+        }
+        mvc.perform(token(get("/admin/events").param("q", "Admin").param("page", "10")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(3))
+            .andExpect(jsonPath("$.content").isEmpty());
+        mvc.perform(token(get("/admin/events").param("q", "Only content")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    private com.jeepclub.backend.publications.core.domain.model.Event listEvent(String title, Instant startsAt, Instant createdAt) {
+        return (com.jeepclub.backend.publications.core.domain.model.Event) publications.save(
+            com.jeepclub.backend.publications.core.domain.model.Event.create(99L, title, "Only content",
+                List.of(new com.jeepclub.backend.publications.core.domain.model.PublicationImage(
+                    "images/2026/09/27/550e8400-e29b-41d4-a716-446655440000.jpg", 0, true)), startsAt, createdAt));
+    }
+
+    @Test void administrativeListRejectsInvalidFiltersAndRequiresItsOwnPermission() throws Exception {
+        mvc.perform(get("/admin/events")).andExpect(status().isUnauthorized());
+        auth(99L, "PUBLICATIONS_FEED_READ");
+        mvc.perform(token(get("/admin/events"))).andExpect(status().isForbidden());
+        auth(99L, "PUBLICATIONS_EVENT_READ_ADMIN");
+        for (String[] bad : List.of(
+                new String[]{"page", "-1"}, new String[]{"size", "0"}, new String[]{"size", "51"},
+                new String[]{"sort", "content,asc"}, new String[]{"sort", "images.storageKey,asc"},
+                new String[]{"status", "UNKNOWN"}, new String[]{"eventStatus", "UNKNOWN"},
+                new String[]{"startsFrom", "invalid"}, new String[]{"q", "a".repeat(201)})) {
+            mvc.perform(token(get("/admin/events").param(bad[0], bad[1])))
+                .andExpect(status().isBadRequest()).andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+        }
+        mvc.perform(token(get("/admin/events").param("q", "one").param("search", "two")))
+            .andExpect(status().isBadRequest());
+        mvc.perform(token(get("/admin/events").param("startsFrom", "2027-01-02T00:00:00Z")
+            .param("startsTo", "2027-01-01T00:00:00Z")))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("EVENT_INVALID_REQUEST"));
+        mvc.perform(token(get("/admin/events").param("page", "2147483647").param("size", "50")))
+            .andExpect(status().isBadRequest());
+    }
     void auth(long user, String... permissions) {
         when(jwtTokenParser.parseAndValidate("event-token")).thenReturn(new JwtAuthenticatedUser(user, user + 1000, "Event user", Instant.now(clock).plusSeconds(3600)));
         when(authoritiesProvider.findAuthorityCodesByUserId(user)).thenReturn(List.of(permissions));
@@ -476,6 +546,12 @@ class EventHttpIntegrationTest {
             }
         }
         assertThat(checked).isGreaterThanOrEqualTo(25);
+        var eventList = document.get("paths").get("/admin/events").get("get");
+        var parameterNames = new ArrayList<String>();
+        eventList.get("parameters").forEach(p -> parameterNames.add(p.get("name").asString()));
+        assertThat(parameterNames).contains("status", "eventStatus", "q", "startsFrom", "startsTo", "page", "size", "sort");
+        assertThat(eventList.get("responses").get("200").toString()).contains("PageResponseEventResponseDTO");
+        assertThat(eventList.get("x-required-permissions").get(0).asString()).isEqualTo("PUBLICATIONS_EVENT_READ_ADMIN");
         assertThat(document.get("paths").get("/admin/events/charge-catalog").get("get").get("responses").get("200").get("content").get("*/*").get("schema").get("$ref").asString()).contains("PageResponse");
         assertThat(document.get("components").get("schemas").get("EventResponseDTO").get("properties").get("eventStatus").get("enum").toString()).contains("OPEN", "FINISHED", "CANCELLED");
         assertThat(document.get("components").get("schemas").get("Charge").get("properties").get("financialDueDate").get("format").asString()).isEqualTo("date");

@@ -1,6 +1,7 @@
 package com.jeepclub.backend.publications.core.repository;
 
 import com.jeepclub.backend.publications.core.domain.enums.NoticePriority;
+import com.jeepclub.backend.publications.core.domain.enums.EventStatus;
 import com.jeepclub.backend.publications.core.domain.enums.PublicationStatus;
 import com.jeepclub.backend.publications.core.domain.model.Notice;
 import com.jeepclub.backend.publications.core.domain.model.Publication;
@@ -25,7 +26,9 @@ public interface PublicationRepository {
     Page<Notice> findNotices(PublicationStatus status, NoticePriority priority, Boolean expired, Instant referenceNow, String query, Instant from, Instant to, Instant publishedFrom, Instant publishedTo, Pageable pageable);
     Page<ServicePublication> findServices(PublicationStatus status, String query, Instant from, Instant to, Instant publishedFrom, Instant publishedTo, Pageable pageable);
     List<ServicePublication> findServicesByIds(Collection<Long> ids);
-    org.springframework.data.domain.Page<com.jeepclub.backend.publications.core.domain.model.Event> findEvents(org.springframework.data.domain.Pageable pageable);
+    Page<com.jeepclub.backend.publications.core.domain.model.Event> findEvents(
+            PublicationStatus status, EventStatus eventStatus, String query,
+            Instant startsFrom, Instant startsTo, Instant referenceNow, Pageable pageable);
     Publication save(Publication publication);
     Optional<Publication> findById(Long id);
     Optional<Publication> findByIdForUpdate(Long id);

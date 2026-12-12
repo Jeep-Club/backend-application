@@ -1,6 +1,7 @@
 package com.jeepclub.backend.publications.infra.persistence.adapter;
 
 import com.jeepclub.backend.publications.core.domain.enums.NoticePriority;
+import com.jeepclub.backend.publications.core.domain.enums.EventStatus;
 import com.jeepclub.backend.publications.core.domain.enums.PublicationStatus;
 import com.jeepclub.backend.publications.core.domain.enums.ServicePublicationRequestStatus;
 import com.jeepclub.backend.publications.core.application.service.AdminServicePublicationRequestService;
@@ -68,6 +69,53 @@ class PublicationPersistenceTest {
     @Autowired private ServicePublicationRequestJpaRepository requestJpa;
     @Autowired private AdminServicePublicationRequestService adminRequests;
     @Autowired private PublicationLikeService socialLikes;
+
+    @Test void administrativeEventsFilterEffectiveLifecycleAndInclusiveStartPeriodBeforePaging() {
+        var open = storedEvent("Trail %_!", PublicationStatus.DRAFT, NOW.plusSeconds(60), null, EventStatus.OPEN);
+        var started = storedEvent("Trail Started", PublicationStatus.PUBLISHED, NOW, NOW.plusSeconds(60), EventStatus.OPEN);
+        var ended = storedEvent("Trail Ended", PublicationStatus.ARCHIVED, NOW.minusSeconds(60), NOW, EventStatus.OPEN);
+        var finished = storedEvent("Trail Finished", PublicationStatus.PUBLISHED, NOW.minusSeconds(60), NOW.plusSeconds(60), EventStatus.FINISHED);
+        var cancelled = storedEvent("Trail Cancelled", PublicationStatus.DRAFT, NOW.minusSeconds(60), NOW, EventStatus.CANCELLED);
+        var noEnd = storedEvent("Trail No End", PublicationStatus.PUBLISHED, NOW.minusSeconds(60), null, EventStatus.OPEN);
+        repository.save(Notice.create(7L, "Trail Notice", "Other subtype", gallery(), NOW));
+        em.flush();
+        em.clear();
+        var page = org.springframework.data.domain.PageRequest.of(0, 10, org.springframework.data.domain.Sort.by("id"));
+
+        assertThat(repository.findEvents(null, null, null, null, null, NOW, page).getTotalElements()).isEqualTo(6);
+        assertThat(repository.findEvents(null, EventStatus.OPEN, null, null, null, NOW, page).getContent())
+                .extracting(Event::getId).containsExactly(open.getId());
+        assertThat(repository.findEvents(null, EventStatus.IN_PROGRESS, null, null, null, NOW, page).getContent())
+                .extracting(Event::getId).containsExactly(started.getId(), noEnd.getId());
+        assertThat(repository.findEvents(null, EventStatus.FINISHED, null, null, null, NOW, page).getContent())
+                .extracting(Event::getId).containsExactly(ended.getId(), finished.getId());
+        assertThat(repository.findEvents(null, EventStatus.CANCELLED, null, null, null, NOW, page).getContent())
+                .extracting(Event::getId).containsExactly(cancelled.getId());
+        assertThat(repository.findEvents(PublicationStatus.ARCHIVED, EventStatus.FINISHED, "eNdEd",
+                ended.getStartsAt(), ended.getStartsAt(), NOW, page).getContent())
+                .extracting(Event::getId).containsExactly(ended.getId());
+        assertThat(repository.findEvents(null, null, "%_!", null, null, NOW, page).getContent())
+                .extracting(Event::getId).containsExactly(open.getId());
+        assertThat(repository.findEvents(null, null, "Other subtype", null, null, NOW, page).getTotalElements()).isZero();
+        assertThat(repository.findEvents(null, null, "Only the title is searchable", null, null, NOW, page).getTotalElements()).isZero();
+
+        var secondPage = org.springframework.data.domain.PageRequest.of(1, 1, org.springframework.data.domain.Sort.by("id"));
+        var result = repository.findEvents(null, EventStatus.FINISHED, null, null, null, NOW, secondPage);
+        assertThat(result.getTotalElements()).isEqualTo(2);
+        assertThat(result.getContent()).extracting(Event::getId).containsExactly(finished.getId());
+        assertThat(repository.findEvents(null, EventStatus.FINISHED, null, null, null, NOW,
+                org.springframework.data.domain.PageRequest.of(2, 1)).getContent()).isEmpty();
+    }
+
+    private Event storedEvent(String title, PublicationStatus status, Instant startsAt, Instant endsAt, EventStatus lifecycle) {
+        var event = Event.create(7L, title, "Only the title is searchable", gallery(), startsAt, NOW.minusSeconds(120));
+        event.schedule(startsAt, endsAt, startsAt.minusSeconds(1));
+        if (status != PublicationStatus.DRAFT) event.publish(NOW.minusSeconds(110));
+        if (status == PublicationStatus.ARCHIVED) event.archive(NOW.minusSeconds(100));
+        if (lifecycle == EventStatus.FINISHED) event.finish(startsAt);
+        if (lifecycle == EventStatus.CANCELLED) event.cancel(startsAt.minusSeconds(1));
+        return (Event) repository.save(event);
+    }
 
     @Test void socialCountsAndCommentPageUseDatabaseQueries() {
         var first = repository.save(Notice.create(7L, "First", "Body", gallery(), NOW));
@@ -141,6 +189,9 @@ class PublicationPersistenceTest {
         assertThat(contentAndPublishedRange.getTotalElements()).isEqualTo(1);
         assertThat(contentAndPublishedRange.getContent()).singleElement()
                 .extracting(Notice::getId).isEqualTo(publishedNotice.getId());
+        assertThat(repository.findNotices(null, "Publicado", publishedNotice.getCreatedAt(), publishedNotice.getCreatedAt(),
+                publishedNotice.getPublishedAt(), publishedNotice.getPublishedAt(), sortDesc).getContent())
+                .extracting(Notice::getId).containsExactly(publishedNotice.getId());
 
         var allServices = repository.findServices(null, null, base, base.plusSeconds(100), null, null, sortDesc);
         assertThat(allServices.getTotalElements()).isEqualTo(2);
@@ -151,6 +202,11 @@ class PublicationPersistenceTest {
         assertThat(archivedServices.getTotalElements()).isEqualTo(1);
         assertThat(archivedServices.getContent()).singleElement()
                 .extracting(ServicePublication::getId).isEqualTo(archService.getId());
+        assertThat(repository.findServices(PublicationStatus.PUBLISHED, "MECÂNICA", pubService.getCreatedAt(), pubService.getCreatedAt(),
+                pubService.getPublishedAt(), pubService.getPublishedAt(), sortDesc).getContent())
+                .extracting(ServicePublication::getId).containsExactly(pubService.getId());
+        assertThat(repository.findServices(null, null, null, null, archService.getPublishedAt(), archService.getPublishedAt(), sortDesc).getContent())
+                .extracting(ServicePublication::getId).containsExactly(archService.getId());
 
         assertThat(repository.findServicesByIds(List.of(pubService.getId(), archService.getId(), deletedNotice.getId())))
                 .extracting(ServicePublication::getId)

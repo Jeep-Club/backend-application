@@ -48,7 +48,7 @@ class PublicationHardeningHttpTest {
     @Test void unexpectedEventNpeAndSqlRemainSanitizedServerErrors() throws Exception {
         for (var failure : List.of(new NullPointerException("private-sql-secret"),new DataAccessResourceFailureException("private-sql-secret"),
                 integrity("unknown_constraint"))) {
-            doThrow(failure).when(events).findAll(any());
+            doThrow(failure).when(events).findAll(any(), any(), any(), any(), any(), any());
             mvc.perform(get("/admin/events")).andExpect(status().isInternalServerError())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
@@ -57,7 +57,7 @@ class PublicationHardeningHttpTest {
     }
     @Test void onlyRecognizedEventUniquenessAndLockConflictsReturn409() throws Exception {
         for (var failure : List.of(integrity("uk_event_registration"),integrity("uk_event_ride_selected"),new CannotAcquireLockException("private-sql-secret"))) {
-            doThrow(failure).when(events).findAll(any());
+            doThrow(failure).when(events).findAll(any(), any(), any(), any(), any(), any());
             mvc.perform(get("/admin/events")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EVENT_CONFLICT"));
         }
     }

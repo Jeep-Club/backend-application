@@ -683,6 +683,15 @@ interfaces cross-module são adicionadas nas Stories em que a integração se to
 
 ## Feed
 
+As listas administrativas consultam as especializações diretamente e incluem todos os
+seus estados editoriais, independentemente da visibilidade no feed. A lista de serviços
+contém apenas Services materializados, sem requests de criação ou alteração.
+Na listagem de Events, o filtro de situação aplica a mesma regra de `effectiveStatus`
+do domínio antes da paginação e da contagem: cancelamento e finalização explícitos têm
+precedência, seguidos do término e do início pelo `Clock`. Assim o filtro não depende
+de uma rotina que atualize o estado persistido à medida que o tempo passa. Os parâmetros,
+limites e campos de ordenação são documentados no OpenAPI dos controllers.
+
 ### Dados editoriais de localização e lotação — BACK-723
 
 Novos Events exigem endereço em texto não vazio, de até 500 caracteres,

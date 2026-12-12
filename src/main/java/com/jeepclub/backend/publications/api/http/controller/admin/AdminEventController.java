@@ -5,6 +5,8 @@ import com.jeepclub.backend.platform.web.exception.ApiErrorResponse;
 import com.jeepclub.backend.platform.web.pagination.PageResponse;
 import com.jeepclub.backend.publications.api.http.dto.*;
 import com.jeepclub.backend.publications.core.domain.model.*;
+import com.jeepclub.backend.publications.core.domain.enums.EventStatus;
+import com.jeepclub.backend.publications.core.domain.enums.PublicationStatus;
 import io.swagger.v3.oas.annotations.*;
 import io.swagger.v3.oas.annotations.media.*;
 import io.swagger.v3.oas.annotations.responses.*;
@@ -40,9 +42,33 @@ public class AdminEventController {
     @GetMapping
     @PreAuthorize("hasAuthority('PUBLICATIONS_EVENT_READ_ADMIN')")
     @RequiredPermission("PUBLICATIONS_EVENT_READ_ADMIN")
-    @Operation(summary="Page through administrative events in every editorial state", responses=@ApiResponse(responseCode="200",description="Event page"))
-    public PageResponse<EventResponseDTO> list(@org.springdoc.core.annotations.ParameterObject Pageable pageable) {
-        return PageResponse.from(service.findAll(pageable).map(this::response));
+    @Operation(summary="Page through administrative events in every editorial state",
+        description="Zero-based page (size default 20, maximum 50). Optional editorial status, effective eventStatus at the current Clock, literal case-insensitive title search (q or search, maximum 200 characters), and inclusive startsFrom/startsTo interval. Sort by createdAt, title, startsAt or id; default createdAt DESC, id DESC with deterministic id tie-breaker.",
+        responses=@ApiResponse(responseCode="200",description="Event page"))
+    public PageResponse<EventResponseDTO> list(
+            @Parameter(description="Editorial state: DRAFT, PUBLISHED or ARCHIVED.")
+            @RequestParam(required=false) PublicationStatus status,
+            @Parameter(description="Effective lifecycle: OPEN, IN_PROGRESS, FINISHED or CANCELLED. Explicit terminal states take precedence over the schedule.")
+            @RequestParam(required=false) EventStatus eventStatus,
+            @Parameter(description="Literal case-insensitive title search, maximum 200 characters.")
+            @RequestParam(required=false) String q,
+            @Parameter(hidden=true) @RequestParam(required=false) String search,
+            @Parameter(description="Inclusive lower bound for startsAt (ISO-8601 instant).")
+            @RequestParam(required=false) Instant startsFrom,
+            @Parameter(description="Inclusive upper bound for startsAt (ISO-8601 instant).")
+            @RequestParam(required=false) Instant startsTo,
+            @Parameter(hidden=true) @RequestParam(required=false, name="page") Integer requestedPage,
+            @Parameter(hidden=true) @RequestParam(required=false, name="size") Integer requestedSize,
+            @org.springdoc.core.annotations.ParameterObject
+            @org.springframework.data.web.PageableDefault(size=20, sort={"createdAt", "id"}, direction=Sort.Direction.DESC) Pageable pageable) {
+        if (requestedPage != null && requestedPage < 0 || requestedSize != null && (requestedSize < 1 || requestedSize > 50)) {
+            throw new IllegalArgumentException("Invalid event pagination parameters.");
+        }
+        if (q != null && !q.isBlank() && search != null && !search.isBlank()) {
+            throw new IllegalArgumentException("Specify either q or search, not both.");
+        }
+        String effectiveQuery = q != null && !q.isBlank() ? q : search;
+        return PageResponse.from(service.findAll(status, eventStatus, effectiveQuery, startsFrom, startsTo, pageable).map(this::response));
     }
     @PostMapping("")
     @PreAuthorize("hasAuthority('PUBLICATIONS_EVENT_CREATE')")
